@@ -16,3 +16,9 @@ Please include reproduction steps, affected module path/version, and potential i
 - **Explicit PingOne OIDC IdP pinning**: `modules/pingone-oidc-idp` pins `issuer`, `discovery_endpoint`, `authorization_endpoint`, `token_endpoint`, `userinfo_endpoint`, `jwks_endpoint`, and `pkce_method = "S256"` against `https://auth.23pass.com`.
 - **Sensitive secret handling**: Client secrets are marked `sensitive = true`; store Terraform state in an encrypted backend and never commit `.tfvars` files.
 - **Australian data-residency first**: Defaults to PingOne Australia (`region_code = "AU"`, `auth.pingone.com.au`) while supporting `AP`, `CA`, `EU`, `NA`, and `SG` PingOne regions.
+
+## Testing & CI Security
+
+- **Fork-safe zero-secret CI (`.github/workflows/ci.yml`)**: Runs exclusively on `push` (`main` and `v*` tags) and `pull_request` (never `pull_request_target`) with `permissions: { contents: read }`, `persist-credentials: false`, and zero PingOne credentials. Executes `terraform fmt`, `terraform validate`, `tflint`, `terraform test`, and `tofu test` using inline `mock_provider "pingone"` UUID mocks.
+- **Maintainer-only live sandbox E2E (`.github/workflows/e2e-live.yml`)**: Triggered strictly via `workflow_dispatch` (choice inputs only), gated by `github.repository_owner == '23Step' && github.ref == 'refs/heads/main'` and the protected `e2e-sandbox` GitHub Environment, with zero `${{ ... }}` interpolation inside `run:` blocks. Provisions ephemeral `e2e-<run_id>` PingOne SSO + External OIDC IdP resources, verifies zero drift, and always runs `terraform destroy` in an `if: always()` step.
+- **Supply-chain hardening**: Every GitHub Action across `.github/workflows/` is pinned to an immutable full-length commit SHA rather than floating tags, with explicit `timeout-minutes` and `concurrency` controls.

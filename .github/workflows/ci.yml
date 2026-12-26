@@ -1,4 +1,4 @@
-name: Validate Terraform & OpenTofu Modules
+name: CI — Validate & Test Modules
 
 on:
   push:
@@ -10,16 +10,23 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   terraform:
-    name: Terraform fmt & validate
+    name: Terraform fmt, validate & test
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
+        uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3
         with:
           terraform_version: "1.10.5"
           terraform_wrapper: false
@@ -27,7 +34,7 @@ jobs:
       - name: Check formatting
         run: terraform fmt -check -recursive -diff
 
-      - name: Validate root, submodules, and examples
+      - name: Validate root, submodules, examples & E2E harness
         run: |
           set -euo pipefail
           for dir in \
@@ -36,20 +43,27 @@ jobs:
             modules/pingone-oidc-idp \
             examples/complete \
             examples/pingone-sso-only \
-            examples/pingone-oidc-idp-only; do
+            examples/pingone-oidc-idp-only \
+            tests/e2e-live; do
             echo "=== Validating ${dir} ==="
             (cd "${dir}" && terraform init -backend=false -input=false && terraform validate)
           done
 
+      - name: Run Terraform tests (mock_provider)
+        run: terraform test -verbose
+
   tflint:
     name: TFLint
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Setup TFLint
-        uses: terraform-linters/setup-tflint@v4
+        uses: terraform-linters/setup-tflint@90f302c255ef959cbfb4bd10581afecdb7ece3e6 # v4
         with:
           tflint_version: latest
 
@@ -60,19 +74,22 @@ jobs:
         run: tflint --recursive --config "$(pwd)/.tflint.hcl"
 
   opentofu:
-    name: OpenTofu validate
+    name: OpenTofu validate & test
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Setup OpenTofu
-        uses: opentofu/setup-opentofu@v1
+        uses: opentofu/setup-opentofu@9d84900f3238fab8cd84ce47d658d25dd008be2f # v1
         with:
           tofu_version: "1.9.0"
           tofu_wrapper: false
 
-      - name: Validate with OpenTofu
+      - name: Validate root, submodules, examples & E2E harness with OpenTofu
         run: |
           set -euo pipefail
           for dir in \
@@ -81,7 +98,11 @@ jobs:
             modules/pingone-oidc-idp \
             examples/complete \
             examples/pingone-sso-only \
-            examples/pingone-oidc-idp-only; do
+            examples/pingone-oidc-idp-only \
+            tests/e2e-live; do
             echo "=== OpenTofu validating ${dir} ==="
             (cd "${dir}" && tofu init -backend=false -input=false && tofu validate)
           done
+
+      - name: Run OpenTofu tests (mock_provider)
+        run: tofu test -verbose

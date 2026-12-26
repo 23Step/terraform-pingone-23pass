@@ -97,6 +97,11 @@ Register `module.pingone_oidc_idp.pass23_setup_summary.expected_pingone_callback
 - [`examples/pingone-sso-only`](examples/pingone-sso-only) — Enterprise Dashboard SSO (OIDC or SAML 2.0) + 9 RBAC groups
 - [`examples/pingone-oidc-idp-only`](examples/pingone-oidc-idp-only) — External 23Pass OIDC Identity Provider with optional claim mappings
 
+## Testing & CI Security
+
+- **Unit & contract tests (`tests/*.tftest.hcl`)**: Run `terraform test` or `tofu test` locally with zero credentials using inline `mock_provider "pingone"` blocks verifying OIDC `WEB_APP` + `AUTHORIZATION_CODE` + `S256_REQUIRED`, 9 RBAC PingOne groups, signed SAML 2.0 (`SHA256withRSA`), negative `expect_failures` when `protocol = "saml"` omits `saml_idp_signing_key_id`, and external OIDC IdP (`pkce_method = "S256"`, `pass23:assurance`, attribute mappings).
+- **Fork isolation & live sandbox E2E**: `.github/workflows/ci.yml` is 100% zero-secret and fork-safe (`permissions: { contents: read }`, `persist-credentials: false`, SHA-pinned Actions, never `pull_request_target`). Maintainer-only live PingOne sandbox testing lives in `.github/workflows/e2e-live.yml` (`workflow_dispatch` only, `main`-only, protected `e2e-sandbox` Environment, ephemeral `e2e-<run_id>` resources, drift check, and guaranteed `if: always()` destroy).
+
 ## Companion 23Step Terraform Modules
 
 | Repository | Registry Source | Site Guard (Route Guard) | 3FA Login & Enterprise SSO |

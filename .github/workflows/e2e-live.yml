@@ -1,0 +1,135 @@
+name: E2E — Live PingOne Sandbox (Maintainer Only)
+
+on:
+  workflow_dispatch:
+    inputs:
+      scenario:
+        description: "Sandbox scenario to provision, verify for zero drift, and destroy"
+        required: true
+        default: "all"
+        type: choice
+        options:
+          - all
+          - pingone-sso-only
+          - pingone-oidc-idp-only
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-live-pingone
+  cancel-in-progress: false
+
+jobs:
+  e2e-live-pingone:
+    name: Live PingOne Sandbox E2E
+    if: github.repository_owner == '23Step' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: e2e-sandbox
+    timeout-minutes: 20
+    env:
+      PINGONE_CLIENT_ID: ${{ secrets.PINGONE_CLIENT_ID }}
+      PINGONE_CLIENT_SECRET: ${{ secrets.PINGONE_CLIENT_SECRET }}
+      PINGONE_ENVIRONMENT_ID: ${{ secrets.PINGONE_ENVIRONMENT_ID || vars.PINGONE_ENVIRONMENT_ID }}
+      PINGONE_REGION_CODE: ${{ secrets.PINGONE_REGION_CODE || vars.PINGONE_REGION_CODE }}
+      SCENARIO: ${{ inputs.scenario }}
+      RUN_ID: ${{ github.run_id }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Check e2e-sandbox credentials
+        id: check_creds
+        run: |
+          set -euo pipefail
+          missing=()
+          [ -z "${PINGONE_CLIENT_ID:-}" ] && missing+=("PINGONE_CLIENT_ID")
+          [ -z "${PINGONE_CLIENT_SECRET:-}" ] && missing+=("PINGONE_CLIENT_SECRET")
+          [ -z "${PINGONE_ENVIRONMENT_ID:-}" ] && missing+=("PINGONE_ENVIRONMENT_ID")
+          [ -z "${PINGONE_REGION_CODE:-}" ] && missing+=("PINGONE_REGION_CODE")
+
+          if [ "${#missing[@]}" -gt 0 ]; then
+            {
+              echo "## Live PingOne Sandbox E2E — Setup Required"
+              echo ""
+              echo "Skipping live PingOne apply because the \`e2e-sandbox\` GitHub Environment is missing required configuration:"
+              echo ""
+              for item in "${missing[@]}"; do
+                echo "- [ ] Configure \`${item}\` in **Settings -> Environments -> e2e-sandbox**"
+              done
+              echo ""
+              echo "Required PingOne Worker App roles on the dedicated sandbox environment:"
+              echo "- \`Identity Data Admin\` (for ephemeral RBAC group create/destroy)"
+              echo "- \`Environment Admin\` (for ephemeral OIDC application, resource grants, and external OIDC IdP)"
+            } >> "${GITHUB_STEP_SUMMARY}"
+            echo "configured=false" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+
+          echo "configured=true" >> "${GITHUB_OUTPUT}"
+
+      - name: Setup Terraform
+        if: steps.check_creds.outputs.configured == 'true'
+        uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3
+        with:
+          terraform_version: "1.10.5"
+          terraform_wrapper: false
+
+      - name: Prepare ephemeral run parameters
+        id: prepare
+        if: steps.check_creds.outputs.configured == 'true'
+        run: |
+          set -euo pipefail
+          ephemeral_secret="$(openssl rand -hex 24)"
+          echo "::add-mask::${ephemeral_secret}"
+          echo "TF_VAR_e2e_client_secret=${ephemeral_secret}" >> "${GITHUB_ENV}"
+          echo "TF_VAR_run_id=${RUN_ID}" >> "${GITHUB_ENV}"
+          echo "TF_VAR_pingone_client_id=${PINGONE_CLIENT_ID}" >> "${GITHUB_ENV}"
+          echo "TF_VAR_pingone_client_secret=${PINGONE_CLIENT_SECRET}" >> "${GITHUB_ENV}"
+          echo "TF_VAR_pingone_environment_id=${PINGONE_ENVIRONMENT_ID}" >> "${GITHUB_ENV}"
+          echo "TF_VAR_pingone_region_code=${PINGONE_REGION_CODE}" >> "${GITHUB_ENV}"
+
+          case "${SCENARIO}" in
+            all)
+              echo "TF_VAR_enable_pingone_sso=true" >> "${GITHUB_ENV}"
+              echo "TF_VAR_enable_pingone_oidc_idp=true" >> "${GITHUB_ENV}"
+              echo "TF_VAR_create_rbac_groups=true" >> "${GITHUB_ENV}"
+              ;;
+            pingone-sso-only)
+              echo "TF_VAR_enable_pingone_sso=true" >> "${GITHUB_ENV}"
+              echo "TF_VAR_enable_pingone_oidc_idp=false" >> "${GITHUB_ENV}"
+              echo "TF_VAR_create_rbac_groups=true" >> "${GITHUB_ENV}"
+              ;;
+            pingone-oidc-idp-only)
+              echo "TF_VAR_enable_pingone_sso=false" >> "${GITHUB_ENV}"
+              echo "TF_VAR_enable_pingone_oidc_idp=true" >> "${GITHUB_ENV}"
+              echo "TF_VAR_create_rbac_groups=false" >> "${GITHUB_ENV}"
+              ;;
+            *)
+              echo "Unsupported scenario: ${SCENARIO}" >&2
+              exit 1
+              ;;
+          esac
+
+      - name: Apply ephemeral PingOne sandbox resources
+        if: steps.check_creds.outputs.configured == 'true'
+        working-directory: tests/e2e-live
+        run: |
+          set -euo pipefail
+          terraform init -input=false
+          terraform apply -auto-approve -input=false
+
+      - name: Verify zero drift (terraform plan -detailed-exitcode)
+        if: steps.check_creds.outputs.configured == 'true'
+        working-directory: tests/e2e-live
+        run: terraform plan -detailed-exitcode -input=false
+
+      - name: Destroy ephemeral PingOne sandbox resources
+        if: always() && steps.check_creds.outputs.configured == 'true'
+        working-directory: tests/e2e-live
+        run: |
+          if [ -f terraform.tfstate ]; then
+            terraform destroy -auto-approve -input=false
+          fi
