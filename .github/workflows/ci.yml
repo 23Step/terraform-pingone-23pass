@@ -1,0 +1,87 @@
+name: Validate Terraform & OpenTofu Modules
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  terraform:
+    name: Terraform fmt & validate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.10.5"
+          terraform_wrapper: false
+
+      - name: Check formatting
+        run: terraform fmt -check -recursive -diff
+
+      - name: Validate root, submodules, and examples
+        run: |
+          set -euo pipefail
+          for dir in \
+            . \
+            modules/pingone-sso \
+            modules/pingone-oidc-idp \
+            examples/complete \
+            examples/pingone-sso-only \
+            examples/pingone-oidc-idp-only; do
+            echo "=== Validating ${dir} ==="
+            (cd "${dir}" && terraform init -backend=false -input=false && terraform validate)
+          done
+
+  tflint:
+    name: TFLint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup TFLint
+        uses: terraform-linters/setup-tflint@v4
+        with:
+          tflint_version: latest
+
+      - name: Init TFLint
+        run: tflint --init
+
+      - name: Run TFLint recursively
+        run: tflint --recursive --config "$(pwd)/.tflint.hcl"
+
+  opentofu:
+    name: OpenTofu validate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup OpenTofu
+        uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version: "1.9.0"
+          tofu_wrapper: false
+
+      - name: Validate with OpenTofu
+        run: |
+          set -euo pipefail
+          for dir in \
+            . \
+            modules/pingone-sso \
+            modules/pingone-oidc-idp \
+            examples/complete \
+            examples/pingone-sso-only \
+            examples/pingone-oidc-idp-only; do
+            echo "=== OpenTofu validating ${dir} ==="
+            (cd "${dir}" && tofu init -backend=false -input=false && tofu validate)
+          done
