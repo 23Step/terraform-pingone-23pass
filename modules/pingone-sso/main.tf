@@ -160,7 +160,7 @@ resource "pingone_application" "saml" {
 
   lifecycle {
     precondition {
-      condition     = var.saml_idp_signing_key_id != null && length(trimspace(coalesce(var.saml_idp_signing_key_id, ""))) > 0
+      condition     = var.saml_idp_signing_key_id != null ? length(trimspace(var.saml_idp_signing_key_id)) > 0 : false
       error_message = "saml_idp_signing_key_id must be provided when protocol = \"saml\"."
     }
   }
