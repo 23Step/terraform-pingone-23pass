@@ -59,8 +59,8 @@ run "root_combined_oidc_sso_and_external_idp" {
   }
 
   assert {
-    condition     = length(output.pingone_sso.rbac_group_ids) == 9
-    error_message = "Expected all 9 RBAC groups to be created by default."
+    condition     = length(output.pingone_sso.rbac_group_ids) == 15
+    error_message = "Expected all 15 RBAC groups to be created by default."
   }
 
   assert {

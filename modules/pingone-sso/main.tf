@@ -22,7 +22,7 @@ locals {
   saml_start_url = "${var.pass23_app_origin}/api/auth/dashboard/sso/saml/start?org=${var.org_slug}"
   scim_base_url  = "${var.pass23_app_origin}/api/scim/v2"
 
-  # Complete 9 standard RBAC groups for 23Pass, 23Verify, and 23Vault.
+  # Complete 15 canonical RBAC v2 groups for 23Pass, 23Verify, 23Vault, and 23AML.
   rbac_groups = {
     owner = {
       name        = "23pass-owners"
@@ -30,19 +30,35 @@ locals {
     }
     admin = {
       name        = "23pass-admins"
-      description = "23Pass organisation administrator access."
+      description = "Full 23Pass product and team operations administrator access."
+    }
+    developer = {
+      name        = "23pass-developers"
+      description = "Configure projects, Site Guard routes, SDK/API keys, Identity, Login/OIDC, and Identity Lab."
+    }
+    identity_operator = {
+      name        = "23pass-identity-operators"
+      description = "Operate 23Pass Identity KYC verification sessions and webhook replays without secret key access."
+    }
+    auditor = {
+      name        = "23pass-auditors"
+      description = "Read-only compliance access to Audit Logs, Cyber Insurance packs, Monitor PDFs, and team roster."
     }
     sso_admin = {
       name        = "23pass-sso-admins"
-      description = "Manage Enterprise SSO, SCIM provisioning, and IdP security settings."
+      description = "Manage Enterprise SSO rollout, SAML certs, workspace login policy, OIDC apps, and non-privileged group mappings."
     }
     billing_admin = {
       name        = "23pass-billing-admins"
-      description = "Manage subscriptions, invoices, and ecosystem add-on tiers."
+      description = "Manage subscriptions, payment methods, GST invoices, and ecosystem add-on tiers."
+    }
+    billing_viewer = {
+      name        = "23pass-billing-viewers"
+      description = "Read-only visibility into subscriptions, monthly usage, GST cost estimates, and Partner Fleet billing."
     }
     member = {
       name        = "23pass-members"
-      description = "Standard 23Pass workspace member access."
+      description = "Standard read-only 23Pass workspace member access (secret keys and PII redacted)."
     }
     verify_admin = {
       name        = "23pass-verify-admins"
@@ -59,6 +75,14 @@ locals {
     vault_viewer = {
       name        = "23pass-vault-viewers"
       description = "Read-only access to authorised 23Vault document rooms."
+    }
+    aml_admin = {
+      name        = "23pass-aml-admins"
+      description = "Administer 23AML compliance checks, DVS workflows, and AUSTRAC reporting."
+    }
+    aml_viewer = {
+      name        = "23pass-aml-viewers"
+      description = "Read-only auditor access to 23AML compliance cases and reports."
     }
   }
 }
