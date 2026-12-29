@@ -144,11 +144,11 @@ variable "saml_signing_algorithm" {
 variable "create_rbac_groups" {
   type        = bool
   default     = true
-  description = "Create all 9 standard 23Pass, 23Verify, and 23Vault RBAC groups in the target PingOne environment."
+  description = "Create all 15 canonical 23Pass, 23Verify, and 23Vault RBAC groups in the target PingOne environment."
 }
 
 variable "rbac_group_population_id" {
   type        = string
   default     = null
-  description = "Optional PingOne Population ID to scope the 9 created RBAC groups."
+  description = "Optional PingOne Population ID to scope the 15 created RBAC groups."
 }

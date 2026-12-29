@@ -5,7 +5,7 @@
 variable "enable_pingone_sso" {
   type        = bool
   default     = true
-  description = "Provision a PingOne OIDC or SAML 2.0 application and optional 9 RBAC groups for 23Pass, 23Verify, and 23Vault Dashboard SSO."
+  description = "Provision a PingOne OIDC or SAML 2.0 application and optional 15 RBAC groups for 23Pass, 23Verify, and 23Vault Dashboard SSO."
 }
 
 variable "enable_pingone_oidc_idp" {
@@ -121,7 +121,7 @@ variable "sso_saml_signing_algorithm" {
 variable "sso_create_rbac_groups" {
   type        = bool
   default     = true
-  description = "Create all 9 standard 23Pass, 23Verify, and 23Vault RBAC groups in the PingOne environment."
+  description = "Create all 15 canonical 23Pass, 23Verify, and 23Vault RBAC groups in the PingOne environment."
 }
 
 variable "sso_rbac_group_population_id" {

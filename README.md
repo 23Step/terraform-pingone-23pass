@@ -5,19 +5,19 @@
 
 Official **Terraform** and **OpenTofu** module for integrating **PingOne (Ping Identity)** with the **23Step** identity & trust suite — **23Pass**, **23Verify**, and **23Vault**.
 
-> **Scope — Enterprise Dashboard SSO & External 3FA Identity Provider:** Provisions both PingOne **Enterprise Dashboard SSO** (`pingone-sso`, OIDC or SAML 2.0 + 9 RBAC groups) for signing your workforce into 23Pass / 23Verify / 23Vault, and **23Pass as an External OIDC Identity Provider** (`pingone-oidc-idp`) inside your PingOne environment (defaults to PingOne Australia `AU` / `auth.pingone.com.au`, with full support for `AP`, `CA`, `EU`, `NA`, and `SG`). For Route Guard / edge protection modules, see the [Companion 23Step Terraform Modules](#companion-23step-terraform-modules) table below.
+> **Scope — Enterprise Dashboard SSO & External 3FA Identity Provider:** Provisions both PingOne **Enterprise Dashboard SSO** (`pingone-sso`, OIDC or SAML 2.0 + 15 RBAC groups) for signing your workforce into 23Pass / 23Verify / 23Vault, and **23Pass as an External OIDC Identity Provider** (`pingone-oidc-idp`) inside your PingOne environment (defaults to PingOne Australia `AU` / `auth.pingone.com.au`, with full support for `AP`, `CA`, `EU`, `NA`, and `SG`). For Route Guard / edge protection modules, see the [Companion 23Step Terraform Modules](#companion-23step-terraform-modules) table below.
 
 ## Submodules
 
 | Module | Registry Source | What It Provisions |
 | --- | --- | --- |
 | **Root (all-in-one)** | `23Step/23pass/pingone` | Composes `pingone-sso` and `pingone-oidc-idp` behind `enable_pingone_sso` and `enable_pingone_oidc_idp` toggles |
-| **PingOne Dashboard SSO** | `23Step/23pass/pingone//modules/pingone-sso` | PingOne OIDC `WEB_APP` (`PKCE S256_REQUIRED`, `openid`/`email`/`profile` resource grants, `email` & `groups` attribute mappings) **or** signed SAML 2.0 application (`SHA256withRSA`, `saml_subject`/`email`/`groups` mappings), plus optional creation of all **9 standard RBAC PingOne groups** |
+| **PingOne Dashboard SSO** | `23Step/23pass/pingone//modules/pingone-sso` | PingOne OIDC `WEB_APP` (`PKCE S256_REQUIRED`, `openid`/`email`/`profile` resource grants, `email` & `groups` attribute mappings) **or** signed SAML 2.0 application (`SHA256withRSA`, `saml_subject`/`email`/`groups` mappings), plus optional creation of all **15 canonical RBAC PingOne groups** |
 | **PingOne External OIDC IdP** | `23Step/23pass/pingone//modules/pingone-oidc-idp` | External `pingone_identity_provider` pointing to `https://auth.23pass.com` with PKCE `S256`, `CLIENT_SECRET_BASIC`, `openid profile pass23:assurance` scopes, and optional `pingone_identity_provider_attribute` mappings for `kyc_strength` and `country` |
 
 ## Quick Start
 
-### 1. Enterprise Dashboard SSO (OIDC or SAML 2.0) + 9 RBAC Groups
+### 1. Enterprise Dashboard SSO (OIDC or SAML 2.0) + 15 RBAC Groups
 
 ```hcl
 module "pingone_sso" {
@@ -93,29 +93,29 @@ Register `module.pingone_oidc_idp.pass23_setup_summary.expected_pingone_callback
 
 ## Examples
 
-- [`examples/complete`](examples/complete) — Complete PingOne environment setup (Enterprise Dashboard SSO + 9 RBAC groups + External 23Pass OIDC IdP)
-- [`examples/pingone-sso-only`](examples/pingone-sso-only) — Enterprise Dashboard SSO (OIDC or SAML 2.0) + 9 RBAC groups
+- [`examples/complete`](examples/complete) — Complete PingOne environment setup (Enterprise Dashboard SSO + 15 RBAC groups + External 23Pass OIDC IdP)
+- [`examples/pingone-sso-only`](examples/pingone-sso-only) — Enterprise Dashboard SSO (OIDC or SAML 2.0) + 15 RBAC groups
 - [`examples/pingone-oidc-idp-only`](examples/pingone-oidc-idp-only) — External 23Pass OIDC Identity Provider with optional claim mappings
 
 ## Testing & CI Security
 
-- **Unit & contract tests (`tests/*.tftest.hcl`)**: Run `terraform test` or `tofu test` locally with zero credentials using inline `mock_provider "pingone"` blocks verifying OIDC `WEB_APP` + `AUTHORIZATION_CODE` + `S256_REQUIRED`, 9 RBAC PingOne groups, signed SAML 2.0 (`SHA256withRSA`), negative `expect_failures` when `protocol = "saml"` omits `saml_idp_signing_key_id`, and external OIDC IdP (`pkce_method = "S256"`, `pass23:assurance`, attribute mappings).
+- **Unit & contract tests (`tests/*.tftest.hcl`)**: Run `terraform test` or `tofu test` locally with zero credentials using inline `mock_provider "pingone"` blocks verifying OIDC `WEB_APP` + `AUTHORIZATION_CODE` + `S256_REQUIRED`, 15 RBAC PingOne groups, signed SAML 2.0 (`SHA256withRSA`), negative `expect_failures` when `protocol = "saml"` omits `saml_idp_signing_key_id`, and external OIDC IdP (`pkce_method = "S256"`, `pass23:assurance`, attribute mappings).
 - **Fork isolation & live sandbox E2E**: `.github/workflows/ci.yml` is 100% zero-secret and fork-safe (`permissions: { contents: read }`, `persist-credentials: false`, SHA-pinned Actions, never `pull_request_target`). Maintainer-only live PingOne sandbox testing lives in `.github/workflows/e2e-live.yml` (`workflow_dispatch` only, `main`-only, protected `e2e-sandbox` Environment, ephemeral `e2e-<run_id>` resources, drift check, and guaranteed `if: always()` destroy).
 
 ## Companion 23Step Terraform Modules
 
 | Repository | Registry Source | Site Guard (Route Guard) | 3FA Login & Enterprise SSO |
 | --- | --- | --- | --- |
-| [`23Step/terraform-azuread-23pass`](https://github.com/23Step/terraform-azuread-23pass) | `23Step/23pass/azuread` | — *(see `azurerm`)* | Entra ID EAM 3FA/4FA, secretless WIF/SAML SSO, 9 App Roles, My Apps tiles, Conditional Access |
+| [`23Step/terraform-azuread-23pass`](https://github.com/23Step/terraform-azuread-23pass) | `23Step/23pass/azuread` | — *(see `azurerm`)* | Entra ID EAM 3FA/4FA, secretless WIF/SAML SSO, 15 App Roles, My Apps tiles, Conditional Access |
 | [`23Step/terraform-cloudflare-23pass`](https://github.com/23Step/terraform-cloudflare-23pass) | `23Step/23pass/cloudflare` | Customer-owned Edge Worker (`@23pass/node`) + custom domains / routes | Cloudflare Zero Trust Access OIDC IdP (`pkce_enabled = true`) + policies & apps |
 | [`23Step/terraform-aws-23pass`](https://github.com/23Step/terraform-aws-23pass) | `23Step/23pass/aws` | ECS Fargate `23pass-authd` proxy sidecar + Secrets Manager | AWS Cognito User Pool OIDC IdP + app client |
 | [`23Step/terraform-google-23pass`](https://github.com/23Step/terraform-google-23pass) | `23Step/23pass/google` | Sydney Cloud Run v2 `23pass-authd` sidecar/service + Secret Manager | GCP Identity Platform / Firebase Auth OIDC IdP |
 | [`23Step/terraform-azurerm-23pass`](https://github.com/23Step/terraform-azurerm-23pass) | `23Step/23pass/azurerm` | Azure Container Apps `23pass-authd` sidecar + Key Vault | — *(see `azuread`)* |
 | [`23Step/terraform-kubernetes-23pass`](https://github.com/23Step/terraform-kubernetes-23pass) | `23Step/23pass/kubernetes` | Hardened `23pass-authd` Deployment, Service, PDB, NetworkPolicy + NGINX/Traefik/Envoy-Istio wiring | — |
-| [`23Step/terraform-okta-23pass`](https://github.com/23Step/terraform-okta-23pass) | `23Step/23pass/okta` | — | Okta OIDC/SAML Dashboard SSO, 9 RBAC groups, bookmark tiles + upstream OIDC 3FA IdP & discovery routing |
+| [`23Step/terraform-okta-23pass`](https://github.com/23Step/terraform-okta-23pass) | `23Step/23pass/okta` | — | Okta OIDC/SAML Dashboard SSO, 15 RBAC groups, bookmark tiles + upstream OIDC 3FA IdP & discovery routing |
 | [`23Step/terraform-auth0-23pass`](https://github.com/23Step/terraform-auth0-23pass) | `23Step/23pass/auth0` | — | Auth0 Enterprise OIDC connection + Node 22 Post-Login Action enforcing `kyc_strength`, country & FIDO2 hardware keys |
-| [`23Step/terraform-keycloak-23pass`](https://github.com/23Step/terraform-keycloak-23pass) | `23Step/23pass/keycloak` | — | Keycloak (`keycloak/keycloak`) OIDC/SAML Dashboard SSO, 9 RBAC groups + upstream OIDC broker with claim mappers |
-| [`23Step/terraform-pingone-23pass`](https://github.com/23Step/terraform-pingone-23pass) | `23Step/23pass/pingone` | — | PingOne OIDC/SAML Dashboard SSO, 9 RBAC groups + upstream external OIDC 3FA IdP |
+| [`23Step/terraform-keycloak-23pass`](https://github.com/23Step/terraform-keycloak-23pass) | `23Step/23pass/keycloak` | — | Keycloak (`keycloak/keycloak`) OIDC/SAML Dashboard SSO, 15 RBAC groups + upstream OIDC broker with claim mappers |
+| [`23Step/terraform-pingone-23pass`](https://github.com/23Step/terraform-pingone-23pass) | `23Step/23pass/pingone` | — | PingOne OIDC/SAML Dashboard SSO, 15 RBAC groups + upstream external OIDC 3FA IdP |
 
 ## Security & License
 
